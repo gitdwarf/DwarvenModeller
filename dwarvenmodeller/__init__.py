@@ -5,11 +5,11 @@ Digital clay, not CAD.
 """
 from .constants import *
 from .math_utils import *
+from .validation import *
 from .scene import *
 from .primitives import *
 from .ops import *
 from .feedback import *
 from .exporters import *
 
-__version__ = '0.3.5'
 __author__  = 'DwarvenForge'

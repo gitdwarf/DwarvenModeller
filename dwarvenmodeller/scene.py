@@ -1,10 +1,11 @@
 """DwarvenModeller -- scene graph: Scene, Object, Viewpoint, Transform."""
 from __future__ import annotations
-import math, datetime, copy
+import math, datetime, copy, contextlib
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
 from .constants import *
 from .math_utils import *
+from .validation import closest
 # ═════════════════════════════════════════════════════════════════════════════
 
 
@@ -74,6 +75,12 @@ class Material:
         self.shininess     = 0.0     # 0=matte, 1=mirror
         self.texture       = None
         self.povray_finish = None    # raw POV-Ray finish block
+        self.side_colours  = {}      # {side_index(int): fill(#hex)} -- prism
+                                      # side-wall colour overrides, set via
+                                      # `colour target=<id> side=<k> fill=...`.
+                                      # Empty dict = no overrides, whole-object
+                                      # fill applies everywhere (unchanged
+                                      # default behaviour).
 
     def to_xml(self, parent):
         m = ET.SubElement(parent, 'material')
@@ -84,6 +91,8 @@ class Material:
         m.set('shininess',    str(self.shininess))
         if self.texture:       m.set('texture',       self.texture)
         if self.povray_finish: m.set('povray_finish',  self.povray_finish)
+        if self.side_colours:
+            m.set('side_colours', ','.join(f'{k}:{v}' for k, v in sorted(self.side_colours.items())))
         return m
 
     @classmethod
@@ -94,6 +103,11 @@ class Material:
             if elem.get(attr): setattr(mat, attr, elem.get(attr))
         for attr in ('stroke_width', 'opacity', 'shininess'):
             if elem.get(attr): setattr(mat, attr, float(elem.get(attr)))
+        sc_raw = elem.get('side_colours')
+        if sc_raw:
+            for pair in sc_raw.split(','):
+                k, v = pair.split(':')
+                mat.side_colours[int(k)] = v
         return mat
 
 
@@ -168,16 +182,15 @@ class SceneObject:
 
 
 class Viewpoint:
-    """Camera/projection descriptor. az/el for computed position; pos for explicit."""
+    """How the clay is turned to face you. az/el/roll turn it, scale zooms, look_at is the point held at the centre.
+    There is no camera position: you never move, the clay turns."""
 
-    def __init__(self, name='default', az=180.0, el=25.0, scale=1.0,
-                 pos=None, look_at=None):
+    def __init__(self, name='default', az=180.0, el=25.0, scale=1.0, look_at=None):
         self.name    = name
         self.az      = az       # azimuth degrees
         self.el      = el       # elevation degrees
         self.roll    = 0.0      # roll degrees (rotation around axis pointing at you)
         self.scale   = scale    # projection scale
-        self.pos     = pos      # explicit camera Vec3 (overrides az/el in POV-Ray)
         self.look_at = look_at  # explicit look-at Vec3
 
     def to_xml(self, parent):
@@ -187,7 +200,6 @@ class Viewpoint:
         vp.set('el',    str(self.el))
         if self.roll:   vp.set('roll',  str(self.roll))
         vp.set('scale', str(self.scale))
-        if self.pos:     vp.set('pos',     str(self.pos))
         if self.look_at: vp.set('look_at', str(self.look_at))
         return vp
 
@@ -200,7 +212,7 @@ class Viewpoint:
             scale = float(elem.get('scale',  1.0)),
         )
         if elem.get('roll'):    vp.roll    = float(elem.get('roll'))
-        if elem.get('pos'):     vp.pos     = Vec3.parse(elem.get('pos'))
+        # Older files may carry pos="x,y,z" (a camera position, removed: you never move). It is ignored and not re-saved.
         if elem.get('look_at'): vp.look_at = Vec3.parse(elem.get('look_at'))
         return vp
 
@@ -236,11 +248,24 @@ class Scene:
         self.metadata   = {}
         self.poses      = {}   # name -> {obj_id: (translate, rotate, scale)}
         self.materials  = {}   # name -> {fill, stroke, opacity, shininess, finish}
+        self.load_notes = []   # things done to a file as it was loaded (older layouts brought up to date); the CLI says them
+
+    # -- Title and description: two optional fields kept in the file's <metadata> element. They live THERE, not in new elements, because an
+    # older DM re-saves every metadata attribute but drops an element it does not know. Each is ONE paragraph: a line break written
+    # inside an attribute reads back as a space on the next load anyway, so line breaks become spaces here, by rule, not by accident.
+    def _set_note(self, key, text):
+        value = ' '.join(str(text).split())
+        if value: self.metadata[key] = value
+        else: self.metadata.pop(key, None)
+
+    title       = property(lambda self: self.metadata.get('title', ''),       lambda self, text: self._set_note('title', text))
+    description = property(lambda self: self.metadata.get('description', ''), lambda self, text: self._set_note('description', text))
 
     # -- Object lookup --------------------------------------------------------─
 
     def find_object(self, obj_id, search_list=None):
         """Find object by ID anywhere in the scene graph."""
+        if search_list is None and self._reading is not None: return self._reading['obj'].get(obj_id)
         if search_list is None: search_list = self.objects
         for obj in search_list:
             if obj.id == obj_id: return obj
@@ -248,8 +273,25 @@ class Scene:
             if found: return found
         return None
 
+    _reading = None      # while a report is being read: {'parent': {id: parent or None}, 'obj': {id: object}, 'matrix': {id: Mat4}}
+
+    @contextlib.contextmanager
+    def reading(self):
+        """Use while READING the scene without changing it (a report, a listing). Each object's parent is indexed once and
+        each world matrix remembered, instead of searching the whole tree again for every question: describing N objects
+        asked about N x 600 of them, which made --feedback take a minute at 400 objects. Never use it while changing the scene."""
+        if self._reading is not None: yield; return                 # already inside one
+        parent, obj = {}, {}
+        def walk(objs, up):
+            for o in objs: parent[o.id] = up; obj[o.id] = o; walk(o.children, o)
+        walk(self.objects, None)
+        self._reading = {'parent': parent, 'obj': obj, 'matrix': {}}
+        try: yield
+        finally: self._reading = None
+
     def find_parent(self, obj_id, search_list=None, parent=None):
         """Find the parent SceneObject of the given ID, or None if root."""
+        if search_list is None and self._reading is not None: return self._reading['parent'].get(obj_id)
         if search_list is None: search_list = self.objects
         for obj in search_list:
             if obj.id == obj_id: return parent
@@ -281,7 +323,7 @@ class Scene:
         """Return the closest matching existing ID, or None."""
         ids = self.all_ids()
         if not ids: return None
-        matches = difflib.get_close_matches(bad_id, ids, n=1, cutoff=0.5)
+        matches = closest(bad_id, ids, n=1)
         return matches[0] if matches else None
 
     def active_viewpoint(self):
@@ -291,6 +333,11 @@ class Scene:
 
     def _parent_chain(self, obj_id, search_list=None, chain=None):
         """Return list of objects from root to target (inclusive)."""
+        r = self._reading
+        if r is not None and search_list is None and chain is None:         # follow the remembered parents, no searching
+            o = r['obj'].get(obj_id); path = []
+            while o is not None: path.append(o); o = r['parent'][o.id]
+            return path[::-1]
         if search_list is None: search_list = self.objects
         if chain is None:       chain       = []
         for obj in search_list:
@@ -302,6 +349,14 @@ class Scene:
 
     def world_matrix_of(self, obj_id):
         """Accumulated world-space 4×4 matrix for an object."""
+        r = self._reading
+        if r is not None and obj_id in r['obj']:
+            m = r['matrix'].get(obj_id)
+            if m is None:
+                up = r['parent'][obj_id]
+                m = (self.world_matrix_of(up.id) if up is not None else Mat4.identity()) * r['obj'][obj_id].transform.matrix()
+                r['matrix'][obj_id] = m
+            return m
         chain = self._parent_chain(obj_id)
         M = Mat4.identity()
         for obj in chain:
@@ -352,6 +407,50 @@ class Scene:
                 rad = float(p.get('radius', 1.0))
                 h   = float(p.get('height', 2.0))
                 r   = math.sqrt(rad**2 + (h/2)**2)
+            elif t == 'prism':
+                length    = float(p.get('length', 6.0))
+                curve_deg = abs(float(p.get('curve', 0.0)))
+                max_r     = float(p.get('radius', 0.5))
+                profile_raw = p.get('radius_profile', '')
+                if profile_raw:
+                    try:
+                        for part in str(profile_raw).split(','):
+                            part = part.strip()
+                            if not part: continue
+                            _f, rad_s = part.split(':')
+                            max_r = max(max_r, float(rad_s))
+                    except ValueError:      # malformed profile text: the tessellator reports it; sizing is best-effort
+                        pass
+                # A custom bend profile replaces the regular sides/radius
+                # polygon entirely, so 'radius' (still whatever default
+                # value it happens to hold, since bend never touches it)
+                # bears no relation to the shape's actual size -- caught
+                # directly: a bent box's real half-diagonal measured
+                # about 4.4x larger than the 'radius'-derived estimate,
+                # camera framing was accordingly badly wrong (object
+                # rendered as a tiny corner of itself, most of it
+                # clipped off-frame). Measure the real farthest-corner
+                # distance instead when a profile is set, local import
+                # to avoid a circular dependency (primitives.py already
+                # imports from this module at load time).
+                bend_profile_raw = p.get('profile', '')
+                if bend_profile_raw:
+                    try:
+                        from .primitives import _parse_profile, _build_profile_points
+                        pts = _build_profile_points(_parse_profile(bend_profile_raw))
+                        max_r = max(math.hypot(x, z) for x, z in pts)
+                    except ValueError:      # malformed profile text: the tessellator reports it; sizing is best-effort
+                        pass
+                if curve_deg > 1e-6:
+                    # bent into an arc/loop -- extent is roughly the major
+                    # radius (length/curve_rad) plus the tube's own cross-
+                    # section, same outer+inner convention 'torus' uses
+                    major_r = length / math.radians(curve_deg)
+                    r = major_r + max_r
+                else:
+                    # straight or twisted rod -- same half-length/radius
+                    # bounding-sphere convention 'cylinder' uses
+                    r = math.sqrt((length/2)**2 + max_r**2)
             else:
                 r = obj.get_param('radius', 0.5)
             r *= max(sc.x, sc.y, sc.z)
@@ -449,6 +548,8 @@ class Scene:
             for me in mats_elem.findall('material'):
                 mname = me.get('name', 'unnamed')
                 scene.materials[mname] = {k: v for k, v in me.attrib.items() if k != 'name'}
+        from .carving import adopt_hidden_cutters          # lazy: carving imports from here
+        scene.load_notes = adopt_hidden_cutters(scene)
         return scene
 
     @classmethod

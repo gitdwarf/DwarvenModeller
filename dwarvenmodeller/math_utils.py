@@ -6,7 +6,7 @@ from .constants import *
 
 
 
-__all__ = ['Vec3', 'Mat4', '_now', '_COLOUR_NAMES', '_hex_to_rgb', '_dist', '_direction_name', '_size_description', '_format_pos', '_approximate_colour_name', '_should_skip']
+__all__ = ['euler_y_to', 'Vec3', 'Mat4', '_now', '_COLOUR_NAMES', '_hex_to_rgb', '_dist', '_direction_name', '_size_description', '_format_pos', '_approximate_colour_name', '_should_skip']
 
 class Vec3:
     """3D vector with parse, arithmetic, and length."""
@@ -120,6 +120,13 @@ _COLOUR_NAMES = {
     'teal':'#008080','maroon':'#800000','olive':'#808000','silver':'#c0c0c0',
     'gold':'#ffd700','beige':'#f5f5dc','ivory':'#fffff0','coral':'#ff7f50',
     'indigo':'#4b0082','violet':'#ee82ee','salmon':'#fa8072','tan':'#d2b48c',
+    # 'clay' = the inverse of the default render background. Both
+    # export_povray ('background { color rgbt <0,0,0,1> }') and
+    # export_png_native (Image.new('RGBA', ..., (0,0,0,0))) use black
+    # (0,0,0) as the background's RGB component -- inverse is white.
+    # If the default background colour ever becomes configurable, this
+    # should be recomputed from it rather than left as a hardcoded value.
+    'clay':'#ffffff',
 }
 
 def _hex_to_rgb(h):
@@ -193,3 +200,12 @@ def _should_skip(obj):
 
 
 # ═════════════════════════════════════════════════════════════════════════════
+
+
+def euler_y_to(normal):
+    """Euler degrees (XYZ, as Transform.rotate) that turn an object's own up axis (+Y, a prism's length) to point along `normal`.
+    Rotate about X by asin(nz), then about Z by atan2(-nx, ny): checked against Mat4.from_trs to 1e-15 for random directions."""
+    l = math.sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z)
+    if l < 1e-12: return Vec3(0, 0, 0)
+    nx, ny, nz = normal.x / l, normal.y / l, normal.z / l
+    return Vec3(math.degrees(math.asin(max(-1.0, min(1.0, nz)))), 0.0, math.degrees(math.atan2(-nx, ny)))

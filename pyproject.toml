@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "dwarvenmodeller"
-version = "0.3.5"
+version = "0.9.45"
 description = "Headless stateless 3D clay modeller. Text-first. No GUI. No viewport. No mouse required."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,13 +18,14 @@ classifiers = [
     "Topic :: Multimedia :: Graphics :: 3D Modeling",
     "Programming Language :: Python :: 3",
 ]
-dependencies = ["Pillow>=9.0"]
+dependencies = ["Pillow>=9.0", "vtracer>=0.6", "numpy>=1.21", "manifold3d>=3.5"]
 
 [project.urls]
 Homepage = "https://github.com/gitdwarf/DwarvenModeller"
 Issues = "https://github.com/gitdwarf/DwarvenModeller/issues"
 
 [project.optional-dependencies]
+braille = ["braille-art"]   # braille_render only; pulls in numpy and OpenCV (~130 MB)
 dev = ["pytest", "pillow"]
 
 [project.scripts]
@@ -36,4 +37,4 @@ where = ["."]
 include = ["dwarvenmodeller*"]
 
 [tool.setuptools.package-data]
-dwarvenmodeller = ["../assets/*.dms", "README.md", "LICENSE"]
+dwarvenmodeller = ["assets/*.dms"]

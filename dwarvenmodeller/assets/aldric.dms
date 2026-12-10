@@ -59,27 +59,27 @@
       </object>
       <object id="iris_right" type="sphere" tags="deformed_by=pupil_right,pressed_into=white_right">
         <params radius="1.1" subdivisions="3"/>
-        <transform translate="-3.2,2.8,10.3" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
+        <transform translate="-3.2,2.8,10.5" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
         <material fill="#4a7a38" stroke="#2a4a18" stroke_width="0.5" opacity="1.0" shininess="0.0"/>
-        <attach point="-3.2,2.8,10.3"/>
+        <attach point="-3.2,2.8,10.5"/>
       </object>
       <object id="iris_left" type="sphere" tags="deformed_by=pupil_left,pressed_into=white_left">
         <params radius="1.1" subdivisions="3"/>
-        <transform translate="3.2,2.8,10.3" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
+        <transform translate="3.2,2.8,10.5" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
         <material fill="#4a7a38" stroke="#2a4a18" stroke_width="0.5" opacity="1.0" shininess="0.0"/>
-        <attach point="3.2,2.8,10.3"/>
+        <attach point="3.2,2.8,10.5"/>
       </object>
       <object id="pupil_right" type="sphere" tags="pressed_into=iris_right">
         <params radius="0.6" subdivisions="3"/>
-        <transform translate="-3.2,2.8,10.9" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
+        <transform translate="-3.2,2.8,11.1" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
         <material fill="#0a0808" stroke="#050404" stroke_width="0.5" opacity="1.0" shininess="0.0"/>
-        <attach point="-3.2,2.8,10.9"/>
+        <attach point="-3.2,2.8,11.1"/>
       </object>
       <object id="pupil_left" type="sphere" tags="pressed_into=iris_left">
         <params radius="0.6" subdivisions="3"/>
-        <transform translate="3.2,2.8,10.9" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
+        <transform translate="3.2,2.8,11.1" rotate="0.0,0.0,0.0" scale="1.0,1.0,1.0"/>
         <material fill="#0a0808" stroke="#050404" stroke_width="0.5" opacity="1.0" shininess="0.0"/>
-        <attach point="3.2,2.8,10.9"/>
+        <attach point="3.2,2.8,11.1"/>
       </object>
       <object id="nose_bridge" type="octahedron" tags="pressed_into=skull">
         <params radius="2.0"/>
@@ -205,13 +205,13 @@
     <op cmd="add type=sphere id=white_left radius=1.8 fill=#f4f0e8 stroke=#ccccbb" timestamp="2026-03-21T20:43:28.033047+00:00"/>
     <op cmd="attach child=white_left to=skull at=3.2,2.8,9.6" timestamp="2026-03-21T20:43:28.167388+00:00"/>
     <op cmd="add type=sphere id=iris_right radius=1.1 fill=#4a7a38 stroke=#2a4a18" timestamp="2026-03-21T20:43:28.321539+00:00"/>
-    <op cmd="attach child=iris_right to=skull at=-3.2,2.8,10.3" timestamp="2026-03-21T20:43:28.442944+00:00"/>
+    <op cmd="attach child=iris_right to=skull at=-3.2,2.8,10.5" timestamp="2026-03-21T20:43:28.442944+00:00"/>
     <op cmd="add type=sphere id=iris_left radius=1.1 fill=#4a7a38 stroke=#2a4a18" timestamp="2026-03-21T20:43:28.578397+00:00"/>
-    <op cmd="attach child=iris_left to=skull at=3.2,2.8,10.3" timestamp="2026-03-21T20:43:28.725483+00:00"/>
+    <op cmd="attach child=iris_left to=skull at=3.2,2.8,10.5" timestamp="2026-03-21T20:43:28.725483+00:00"/>
     <op cmd="add type=sphere id=pupil_right radius=0.6 fill=#0a0808 stroke=#050404" timestamp="2026-03-21T20:43:28.851323+00:00"/>
-    <op cmd="attach child=pupil_right to=skull at=-3.2,2.8,10.9" timestamp="2026-03-21T20:43:29.006459+00:00"/>
+    <op cmd="attach child=pupil_right to=skull at=-3.2,2.8,11.1" timestamp="2026-03-21T20:43:29.006459+00:00"/>
     <op cmd="add type=sphere id=pupil_left radius=0.6 fill=#0a0808 stroke=#050404" timestamp="2026-03-21T20:43:29.140641+00:00"/>
-    <op cmd="attach child=pupil_left to=skull at=3.2,2.8,10.9" timestamp="2026-03-21T20:43:29.273131+00:00"/>
+    <op cmd="attach child=pupil_left to=skull at=3.2,2.8,11.1" timestamp="2026-03-21T20:43:29.273131+00:00"/>
     <op cmd="add type=octahedron id=nose_bridge radius=2.0 fill=#dba878 stroke=#c8906a" timestamp="2026-03-21T20:43:29.424103+00:00"/>
     <op cmd="scale target=nose_bridge x=0.45 y=1.4 z=0.7" timestamp="2026-03-21T20:43:29.549372+00:00"/>
     <op cmd="attach child=nose_bridge to=skull at=0,0.5,9.8" timestamp="2026-03-21T20:43:29.706755+00:00"/>
